@@ -1,0 +1,155 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# Исходные данные: список анализируемых cookies с их атрибутами
+cookies = [
+    {
+        "name": "session_id", "secure": False, "httponly": False,
+        "samesite": None, "domain": ".example.com",
+        "max_age": None, "host_prefix": False,
+    },
+    {
+        "name": "user_token", "secure": True, "httponly": True,
+        "samesite": "Strict", "domain": "app.example.com",
+        "max_age": 70 * 70 * 24 * 365, "host_prefix": False,
+    },
+    {
+        "name": "tracking_id", "secure": False, "httponly": False,
+        "samesite": "None", "domain": ".example.com",
+        "max_age": None, "host_prefix": False,
+    },
+    {
+        "name": "__Host-csrf", "secure": True, "httponly": True,
+        "samesite": "Strict", "domain": "app.example.com",
+        "max_age": 3600, "host_prefix": True,
+    },
+]
+
+
+def add_threat(threats, cookie, category, threat, level, recommendation):
+    """Вспомогательная функция: добавляет запись об угрозе в общий список"""
+    threats.append({
+        "Cookie": cookie["name"],
+        "Категория": category,
+        "Угроза": threat,
+        "Уровень": level,
+    })
+
+
+def analyze_cookie(cookie):
+    """Анализирует одну cookie на наличие уязвимостей безопасности"""
+    threats = []
+
+    # Проверка 1: отсутствие флага Secure -> риск перехвата при передаче по HTTP
+    if not cookie["secure"]:
+        add_threat(threats, cookie, "Перехват",
+                   "Cookie может быть перехвачена при передаче по HTTP",
+                   "Критический", "Добавить флаг Secure")
+
+    # Проверка 2: неправильный SameSite -> риск CSRF-атак
+    if cookie["samesite"] is None or cookie["samesite"] == "None":
+        add_threat(threats, cookie, "Перехват",
+                   "Cookie может передаваться при межсайтовых запросах",
+                   "Высокий", "Использовать SameSite=Lax или Strict")
+
+    # Проверка 3: отсутствие HttpOnly -> риск кражи через XSS
+    if not cookie["httponly"]:
+        add_threat(threats, cookie, "Доступ",
+                   "Cookie доступна через JavaScript при XSS-атаке",
+                   "Критический", "Добавить флаг HttpOnly")
+
+    # Проверка 4: domain начинается с точки -> доступ для всех поддоменов
+    if cookie["domain"].startswith("."):
+        add_threat(threats, cookie, "Доступ",
+                   "Cookie доступна всем поддоменам",
+                   "Средний", "Указать точный домен без точки в начале")
+
+    # Проверка 5: отсутствие префикса __Host- -> недостаточная защита
+    if not cookie["host_prefix"]:
+        add_threat(threats, cookie, "Изменение",
+                   "Cookie не использует защитный префикс __Host-",
+                   "Высокий", "Использовать имя cookie с префиксом __Host-")
+
+    # Проверка 6: отсутствие и Secure, и HttpOnly -> риск MitM-атак
+    if not cookie["secure"] and not cookie["httponly"]:
+        add_threat(threats, cookie, "Изменение",
+                   "Cookie можно подменить через Man-in-the-Middle",
+                   "Критический", "Добавить Secure и HttpOnly")
+
+    # Проверка 7: срок жизни cookie (бесконечный или слишком долгий)
+    month = 60 * 60 * 24 * 30
+    if cookie["max_age"] is None:
+        add_threat(threats, cookie, "Изменение",
+                   "Cookie не имеет заданного срока жизни",
+                   "Средний", "Установить max_age или expires")
+    elif cookie["max_age"] > month:
+        add_threat(threats, cookie, "Изменение",
+                   "Cookie хранится слишком долго",
+                   "Средний", "Сократить срок хранения cookie")
+
+    return threats
+
+def analyze_all_cookies(cookies_list):
+    """Анализирует все cookies и формирует итоговую таблицу в формате pandas DataFrame"""
+    all_threats = []
+    # Последовательно анализируем каждую cookie
+    for cookie in cookies_list:
+        all_threats.extend(analyze_cookie(cookie))
+    # Создаем DataFrame из собранных угроз
+    df = pd.DataFrame(all_threats)
+    # Настраиваем сортировку по уровню опасности (от критических к низким)
+    levels = ["Критический", "Высокий", "Средний", "Низкий"]
+    df["Уровень"] = pd.Categorical(df["Уровень"], categories=levels, ordered=True)
+    df = df.sort_values(["Уровень", "Категория"]).reset_index(drop=True)
+    # Добавляем нумерацию строк (начиная с 1)
+    df.index += 1
+    df.index.name = "№"
+    return df
+def show_summary(df):
+    """Подсчитывает количество угроз по категориям и выводит статистику в консоль"""
+    counts = df["Категория"].value_counts()
+    print("\nКоличество угроз по категориям:")
+    print(f"Перехват:  {counts.get('Перехват', 0)}")
+    print(f"Доступ:    {counts.get('Доступ', 0)}")
+    print(f"Изменение: {counts.get('Изменение', 0)}")
+    return counts
+def build_charts(counts):
+    """Строит и сохраняет две визуализации: круговую диаграмму и гистограмму"""
+    colors = ["#ff6b6b", "#ffd166", "#4dabf7"]
+    # 1. Круговая диаграмма (показывает процентное соотношение угроз)
+    plt.figure(figsize=(7, 6))
+    plt.pie(counts.values, labels=counts.index, autopct="%1.1f%%", colors=colors)
+    plt.title("Круговая диаграмма угроз")
+    plt.tight_layout()
+    plt.savefig("cookie_threats_pie.png", dpi=150)
+    plt.close()  # Закрываем фигуру, чтобы не накладывать графики
+    # 2. Гистограмма (показывает абсолютное количество угроз каждого типа)
+    plt.figure(figsize=(7, 6))
+    plt.bar(counts.index, counts.values, color=colors)
+    plt.title("Гистограмма угроз")
+    plt.xlabel("Категория угрозы")
+    plt.ylabel("Количество")
+    plt.tight_layout()
+    plt.savefig("cookie_threats_histogram.png", dpi=150)
+    plt.close()
+def main():
+    """Главная функция: запускает анализ, выводит результаты и сохраняет файлы"""
+    # Шаг 1: Анализ всех cookies и создание таблицы угроз
+    df = analyze_all_cookies(cookies)
+    # Шаг 2: Вывод таблицы в консоль
+    print("\nТаблица найденных угроз:")
+    print(df.to_string())
+    # Шаг 3: Сохранение таблицы в CSV-файл (с поддержкой русских символов)
+    df.to_csv("cookie_threats_report.csv", encoding="utf-8-sig")
+    # Шаг 4: Подсчет статистики и вывод в консоль
+    counts = show_summary(df)
+    # Шаг 5: Построение и сохранение графиков
+    build_charts(counts)
+    # Шаг 6: Информирование пользователя о сохраненных файлах
+    print("\nФайлы сохранены:")
+    print("cookie_threats_report.csv — таблица угроз")
+    print("cookie_threats_pie.png — круговая диаграмма")
+    print("cookie_threats_histogram.png — гистограмма")
+# Точка входа в программу
+if __name__ == "__main__":
+    main()
