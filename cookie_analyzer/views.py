@@ -23,8 +23,10 @@ AUTHOR_FULL_NAME = "Лихонос П. Ю."
 
 def _build_chart_images(counts: dict[str, int]) -> tuple[str, str]:
     """Строит круговую диаграмму и гистограмму, возвращает их в base64."""
-    labels = list(counts.keys())
-    values = list(counts.values())
+    # Жёстко фиксируем порядок категорий, чтобы на гистограмме
+    # средний столбец всегда подписывался "Доступ".
+    labels = ["Перехват", "Доступ", "Изменение"]
+    values = [counts.get(label, 0) for label in labels]
     colors = ["#ff6b6b", "#ffd166", "#4dabf7"]
 
     # 1. Круговая диаграмма (доля каждой категории угроз)

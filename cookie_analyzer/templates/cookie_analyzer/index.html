@@ -119,38 +119,7 @@
     <!-- Шапка с названием приложения и ФИО автора -->
     <header>
         <h1>Анализатор безопасности cookies — {{ author }}</h1>
-        <div class="subtitle">
-            Индивидуальная часть лабораторной работы №4 ·
-            компонент веб-интерфейса из ЛР1
-        </div>
     </header>
-
-    <!-- Раздел 1. Исходные данные: что подаётся на вход анализатору -->
-    <div class="card">
-        <h2>Исходные данные ({{ cookies|length }} cookies)</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Имя</th><th>Secure</th><th>HttpOnly</th>
-                    <th>SameSite</th><th>Domain</th>
-                    <th>max_age</th><th>__Host-</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for c in cookies %}
-                <tr>
-                    <td><code>{{ c.name }}</code></td>
-                    <td>{{ c.secure }}</td>
-                    <td>{{ c.httponly }}</td>
-                    <td>{{ c.samesite|default:"—" }}</td>
-                    <td>{{ c.domain }}</td>
-                    <td>{{ c.max_age|default:"—" }}</td>
-                    <td>{{ c.host_prefix }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
 
     <!-- Раздел 2. Краткая статистика по категориям угроз -->
     <div class="card">
