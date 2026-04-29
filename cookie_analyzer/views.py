@@ -18,7 +18,7 @@ from .analyzer import COOKIES, analyze_all_cookies, count_by_category
 
 # ФИО автора отображается в заголовке приложения.
 # Для смены имени достаточно изменить значение этой константы.
-AUTHOR_FULL_NAME = "Иванов И.И."
+AUTHOR_FULL_NAME = "Лихонос П. Ю."
 
 
 def _build_chart_images(counts: dict[str, int]) -> tuple[str, str]:
