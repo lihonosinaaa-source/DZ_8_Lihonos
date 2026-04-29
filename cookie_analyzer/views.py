@@ -50,7 +50,6 @@ def _build_chart_images(counts: dict[str, int]) -> tuple[str, str]:
     plt.figure(figsize=(6, 5))
     plt.bar(labels, values, color=colors)
     plt.title("Гистограмма угроз")
-    plt.xlabel("Категория угрозы")
     plt.ylabel("Количество")
     plt.tight_layout()
     plt.savefig(bar_buf, format="png", dpi=120)
