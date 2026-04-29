@@ -1,0 +1,211 @@
+{% comment %}
+============================================================================
+Шаблон index.html — главная страница приложения cookie_analyzer.
+
+Назначение:
+  Веб-интерфейс компонента анализа безопасности HTTP-cookies из ЛР1.
+  Шаблон отображает три основных блока:
+    1) исходные данные (список анализируемых cookies);
+    2) сводную таблицу обнаруженных угроз с уровнями опасности
+       и рекомендациями по устранению;
+    3) две визуализации статистики (круговая диаграмма и гистограмма),
+       которые передаются из view как PNG-изображения, закодированные
+       в base64 (см. cookie_analyzer/views.py, функция _build_chart_images).
+
+Контекст, ожидаемый шаблоном (формируется в views.index):
+  author        — строка ФИО автора, отображается в шапке;
+  cookies       — список словарей с атрибутами cookies (исходные данные);
+  threats       — список словарей: {n, cookie, category, threat, level,
+                  recommendation}, отсортированный по уровню опасности;
+  threats_total — общее число угроз;
+  counts        — словарь {категория: количество};
+  pie_b64       — PNG круговой диаграммы в base64;
+  bar_b64       — PNG гистограммы в base64.
+
+Стилизация:
+  Все стили заданы инлайн в теге <style> ниже, чтобы шаблон работал
+  «из коробки» без подключения статических файлов и был самодостаточен
+  при копировании в новую реплику.
+============================================================================
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Анализатор безопасности cookies — {{ author }}</title>
+    <style>
+        /* Базовая типографика и фон страницы */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                         Roboto, Arial, sans-serif;
+            background: #f4f6fb;
+            color: #1f2937;
+            margin: 0;
+            padding: 24px;
+        }
+        /* Контейнер с ограничением ширины для читаемости */
+        .container { max-width: 1100px; margin: 0 auto; }
+        /* Шапка приложения */
+        header {
+            background: linear-gradient(135deg, #4dabf7 0%, #5c7cfa 100%);
+            color: #fff;
+            padding: 24px 28px;
+            border-radius: 14px;
+            box-shadow: 0 6px 18px rgba(76, 110, 245, 0.25);
+        }
+        header h1 { margin: 0 0 6px 0; font-size: 26px; }
+        header .subtitle { opacity: 0.9; font-size: 14px; }
+
+        /* Блок-карточка для разделов отчёта */
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-top: 20px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        }
+        .card h2 { margin-top: 0; font-size: 20px; color: #111827; }
+
+        /* Таблица угроз */
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #e5e7eb;
+            vertical-align: top;
+        }
+        th { background: #f9fafb; font-weight: 600; color: #374151; }
+
+        /* Цветовая индикация уровней опасности угроз */
+        .level { font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+        .level-Критический { background: #ffe3e3; color: #c92a2a; }
+        .level-Высокий     { background: #fff3bf; color: #b8860b; }
+        .level-Средний     { background: #e7f5ff; color: #1c7ed6; }
+        .level-Низкий      { background: #ebfbee; color: #2f9e44; }
+
+        /* Сетка из двух колонок для графиков */
+        .charts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .charts img {
+            width: 100%; height: auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #fff;
+        }
+
+        /* Сводные «чипы» со статистикой по категориям */
+        .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+        .chip {
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #4338ca;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        /* Адаптивность для узких экранов */
+        @media (max-width: 760px) {
+            .charts { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- Шапка с названием приложения и ФИО автора -->
+    <header>
+        <h1>Анализатор безопасности cookies — {{ author }}</h1>
+        <div class="subtitle">
+            Индивидуальная часть лабораторной работы №4 ·
+            компонент веб-интерфейса из ЛР1
+        </div>
+    </header>
+
+    <!-- Раздел 1. Исходные данные: что подаётся на вход анализатору -->
+    <div class="card">
+        <h2>Исходные данные ({{ cookies|length }} cookies)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Имя</th><th>Secure</th><th>HttpOnly</th>
+                    <th>SameSite</th><th>Domain</th>
+                    <th>max_age</th><th>__Host-</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cookies %}
+                <tr>
+                    <td><code>{{ c.name }}</code></td>
+                    <td>{{ c.secure }}</td>
+                    <td>{{ c.httponly }}</td>
+                    <td>{{ c.samesite|default:"—" }}</td>
+                    <td>{{ c.domain }}</td>
+                    <td>{{ c.max_age|default:"—" }}</td>
+                    <td>{{ c.host_prefix }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Раздел 2. Краткая статистика по категориям угроз -->
+    <div class="card">
+        <h2>Сводка ({{ threats_total }} угроз всего)</h2>
+        <div class="stats">
+            <span class="chip">Перехват: {{ counts.Перехват }}</span>
+            <span class="chip">Доступ: {{ counts.Доступ }}</span>
+            <span class="chip">Изменение: {{ counts.Изменение }}</span>
+        </div>
+    </div>
+
+    <!-- Раздел 3. Подробная таблица найденных угроз с рекомендациями -->
+    <div class="card">
+        <h2>Таблица найденных угроз</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>№</th><th>Cookie</th><th>Категория</th>
+                    <th>Угроза</th><th>Уровень</th><th>Рекомендация</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in threats %}
+                <tr>
+                    <td>{{ t.n }}</td>
+                    <td><code>{{ t.cookie }}</code></td>
+                    <td>{{ t.category }}</td>
+                    <td>{{ t.threat }}</td>
+                    <td>
+                        <span class="level level-{{ t.level }}">
+                            {{ t.level }}
+                        </span>
+                    </td>
+                    <td>{{ t.recommendation }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Раздел 4. Визуализации: круговая диаграмма и гистограмма -->
+    <div class="card">
+        <h2>Визуализации</h2>
+        <div class="charts">
+            <div>
+                <img src="data:image/png;base64,{{ pie_b64 }}"
+                     alt="Круговая диаграмма угроз">
+            </div>
+            <div>
+                <img src="data:image/png;base64,{{ bar_b64 }}"
+                     alt="Гистограмма угроз">
+            </div>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>
