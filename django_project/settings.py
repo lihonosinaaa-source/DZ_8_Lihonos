@@ -57,6 +57,13 @@ MIDDLEWARE = [
 # iframes and needs to be a cross origin.
 if ("REPLIT_DEPLOYMENT" in os.environ):
     MIDDLEWARE.append('django.middleware.clickjacking.XFrameOptionsMiddleware')
+else:
+    # В режиме разработки Replit-канвас и web-view встраивают приложение
+    # в iframe из cross-origin контекста. Заголовок
+    # Cross-Origin-Opener-Policy: same-origin, который Django ставит
+    # по умолчанию через SecurityMiddleware, мешает корректной загрузке
+    # iframe — отключаем его именно в development.
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = None
 
 ROOT_URLCONF = 'django_project.urls'
 
