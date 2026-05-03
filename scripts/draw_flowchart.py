@@ -1,359 +1,458 @@
 """
-Рисует блок-схему алгоритма работы контейнера cookie_analyzer
-по ГОСТ 19.701-90 с использованием matplotlib.
-Формат: PNG 200 dpi, A3-пропорции (широкая).
+Блок-схема алгоритма работы контейнера cookie_analyzer v1.1.0
+ГОСТ 19.701-90: схемы алгоритмов, программ, данных и систем.
 
-ГОСТ 19.701-90 условные обозначения:
-  - Терминатор    : скруглённый прямоугольник (начало / конец)
-  - Процесс       : прямоугольник
-  - Решение       : ромб
-  - Ввод / вывод  : параллелограмм
-  - Соединитель   : окружность (на больших схемах)
-  - Комментарий   : прямая с разрывом
+Символы ГОСТ 19.701-90:
+  Терминатор    — «стадион» (прямоугольник с полукруглыми торцами)
+  Процесс       — прямоугольник
+  Решение       — ромб
+  Ввод/Вывод    — параллелограмм
+  Соединитель   — окружность
 """
+import math
 from pathlib import Path
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Polygon
+from matplotlib.patches import FancyBboxPatch, Polygon, Arc, FancyArrowPatch
+from matplotlib.path import Path as MPath
 import numpy as np
 
-# ── палитра ────────────────────────────────────────────────────────────────
-C_TERM  = "#2E4057"   # тёмно-синий — терминаторы
-C_PROC  = "#048A81"   # бирюзовый  — процессы
-C_DEC   = "#E76F51"   # оранжевый  — решение
-C_IO    = "#8338EC"   # фиолетовый — ввод/вывод
-C_WAIT  = "#F4A261"   # янтарный   — ожидание/цикл
-C_ARROW = "#333333"
-C_TXT   = "white"
-C_TXT_D = "white"
-C_BG    = "#F8F9FA"
+# ── цвета ──────────────────────────────────────────────────────────────────
+C_TERM   = "#1B3A5C"   # терминатор
+C_PROC   = "#1B6CA8"   # процесс
+C_DEC    = "#C0392B"   # решение
+C_IO     = "#7D3C98"   # ввод/вывод
+C_CONN   = "#117A65"   # соединитель
+C_STAT   = "#784212"   # StatReloader (предопределённый процесс)
+C_WHITE  = "#FFFFFF"
+C_BG     = "#F4F6F7"
+C_LINE   = "#2C3E50"
+FONT     = "DejaVu Sans"
 
-FONT = "DejaVu Sans"
-FS   = 8.5   # основной размер шрифта
-
-# ── размер полотна ─────────────────────────────────────────────────────────
-FIG_W, FIG_H = 18, 28    # дюймы
-DPI          = 160
-
-# ── вспомогательные функции ────────────────────────────────────────────────
-
-def _wrap(text: str, width: int = 26) -> str:
-    """Простой перенос по словам."""
-    words = text.split()
-    lines, cur = [], ""
-    for w in words:
-        if len(cur) + len(w) + 1 <= width:
-            cur = (cur + " " + w).strip()
-        else:
-            if cur:
-                lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return "\n".join(lines)
+# ── полотно ────────────────────────────────────────────────────────────────
+FW, FH = 16, 28
+DPI     = 160
 
 
-def term(ax, x, y, w, h, label, color=C_TERM):
-    """Терминатор (скруглённый прямоугольник)."""
-    box = FancyBboxPatch(
-        (x - w/2, y - h/2), w, h,
-        boxstyle="round,pad=0.12",
-        linewidth=1.5, edgecolor="white", facecolor=color,
-        zorder=3)
+# ── примитивы ──────────────────────────────────────────────────────────────
+
+def _txt(ax, x, y, s, fs=8.5, color=C_WHITE, bold=False, va="center"):
+    ax.text(x, y, s, ha="center", va=va,
+            color=color, fontsize=fs, fontfamily=FONT,
+            fontweight="bold" if bold else "normal",
+            linespacing=1.3, zorder=6)
+
+
+def stadium(ax, cx, cy, w, h, label, color=C_TERM, fs=8.5):
+    """
+    Терминатор ГОСТ 19.701-90 — «стадион»:
+    прямоугольник с полукруглыми торцами (r = h/2).
+    """
+    r = h / 2
+    inner_w = w - 2 * r          # ширина центрального прямоугольника
+    # Строим путь: два полукруга + два горизонтальных отрезка
+    from matplotlib.patches import PathPatch
+    t = np.linspace(math.pi / 2, -math.pi / 2, 40)   # правый торец
+    t2 = np.linspace(-math.pi / 2, math.pi / 2, 40)  # левый торец
+    rx = np.concatenate([
+        cx + inner_w/2 + r * np.cos(t),
+        cx - inner_w/2 + r * np.cos(t2),
+    ])
+    ry = np.concatenate([cy + r * np.sin(t), cy + r * np.sin(t2)])
+    verts = list(zip(rx, ry))
+    verts.append(verts[0])
+    codes = [MPath.MOVETO] + [MPath.LINETO] * (len(verts) - 2) + [MPath.CLOSEPOLY]
+    patch = mpatches.PathPatch(
+        MPath(verts, codes),
+        facecolor=color, edgecolor=C_WHITE, linewidth=1.5, zorder=4)
+    ax.add_patch(patch)
+    _txt(ax, cx, cy, label, fs=fs, bold=True)
+
+
+def rect(ax, cx, cy, w, h, label, color=C_PROC, fs=8.3):
+    """Процесс — прямоугольник."""
+    box = plt.Rectangle((cx - w/2, cy - h/2), w, h,
+                         facecolor=color, edgecolor=C_WHITE,
+                         linewidth=1.2, zorder=4)
     ax.add_patch(box)
-    ax.text(x, y, label, ha="center", va="center",
-            color=C_TXT, fontsize=FS, fontweight="bold",
-            fontfamily=FONT, zorder=4, linespacing=1.35)
+    _txt(ax, cx, cy, label, fs=fs)
 
 
-def proc(ax, x, y, w, h, label, color=C_PROC):
-    """Процесс (прямоугольник)."""
-    box = FancyBboxPatch(
-        (x - w/2, y - h/2), w, h,
-        boxstyle="square,pad=0.0",
-        linewidth=1.2, edgecolor="#CCCCCC", facecolor=color,
-        zorder=3)
+def predef_rect(ax, cx, cy, w, h, label, color=C_STAT, fs=8.3):
+    """
+    Предопределённый процесс ГОСТ 19.701-90 —
+    прямоугольник с двумя вертикальными чертами по краям.
+    """
+    box = plt.Rectangle((cx - w/2, cy - h/2), w, h,
+                         facecolor=color, edgecolor=C_WHITE,
+                         linewidth=1.2, zorder=4)
     ax.add_patch(box)
-    ax.text(x, y, label, ha="center", va="center",
-            color=C_TXT, fontsize=FS,
-            fontfamily=FONT, zorder=4, linespacing=1.35)
+    stripe = 0.35
+    for sx in [cx - w/2 + stripe, cx + w/2 - stripe]:
+        ax.plot([sx, sx], [cy - h/2, cy + h/2],
+                color=C_WHITE, lw=1.0, zorder=5)
+    _txt(ax, cx, cy, label, fs=fs)
 
 
-def dec(ax, x, y, w, h, label, color=C_DEC):
-    """Решение (ромб)."""
-    dx, dy = w/2, h/2
-    pts = [(x, y+dy), (x+dx, y), (x, y-dy), (x-dx, y)]
+def diamond(ax, cx, cy, w, h, label, color=C_DEC, fs=8.2):
+    """Решение — ромб."""
+    pts = [(cx, cy + h/2), (cx + w/2, cy),
+           (cx, cy - h/2), (cx - w/2, cy)]
     poly = Polygon(pts, closed=True,
-                   linewidth=1.2, edgecolor="#CCCCCC", facecolor=color,
-                   zorder=3)
+                   facecolor=color, edgecolor=C_WHITE,
+                   linewidth=1.4, zorder=4)
     ax.add_patch(poly)
-    ax.text(x, y, label, ha="center", va="center",
-            color=C_TXT_D, fontsize=FS-0.5, fontweight="bold",
-            fontfamily=FONT, zorder=4, linespacing=1.3)
+    _txt(ax, cx, cy, label, fs=fs, bold=True)
 
 
-def io_box(ax, x, y, w, h, label, color=C_IO):
-    """Ввод/вывод (параллелограмм)."""
-    sk = 0.18  # наклон
-    dx = w/2; dy = h/2
-    xs = [x-dx+sk*h, x+dx+sk*h, x+dx-sk*h, x-dx-sk*h]
-    ys = [y+dy, y+dy, y-dy, y-dy]
-    poly = Polygon(list(zip(xs, ys)), closed=True,
-                   linewidth=1.2, edgecolor="#CCCCCC", facecolor=color,
-                   zorder=3)
+def parallelogram(ax, cx, cy, w, h, label, color=C_IO, fs=8.3, skew=0.4):
+    """Ввод/Вывод — параллелограмм."""
+    d = skew * h
+    pts = [(cx - w/2 + d, cy + h/2),
+           (cx + w/2 + d, cy + h/2),
+           (cx + w/2 - d, cy - h/2),
+           (cx - w/2 - d, cy - h/2)]
+    poly = Polygon(pts, closed=True,
+                   facecolor=color, edgecolor=C_WHITE,
+                   linewidth=1.2, zorder=4)
     ax.add_patch(poly)
-    ax.text(x, y, label, ha="center", va="center",
-            color=C_TXT, fontsize=FS,
-            fontfamily=FONT, zorder=4, linespacing=1.35)
+    _txt(ax, cx, cy, label, fs=fs)
 
 
-def arr(ax, x0, y0, x1, y1, label="", color=C_ARROW, lw=1.4):
-    """Стрелка."""
-    ax.annotate(
-        "", xy=(x1, y1), xytext=(x0, y0),
-        arrowprops=dict(
-            arrowstyle="-|>",
-            color=color, lw=lw,
-            mutation_scale=12),
-        zorder=2)
+def connector(ax, cx, cy, r=0.28, color=C_CONN, label=""):
+    """Соединитель — окружность."""
+    circ = plt.Circle((cx, cy), r, facecolor=color,
+                       edgecolor=C_WHITE, linewidth=1.2, zorder=4)
+    ax.add_patch(circ)
     if label:
-        mx, my = (x0+x1)/2, (y0+y1)/2
-        ax.text(mx+0.08, my, label, ha="left", va="center",
-                fontsize=FS-1, color="#555555", fontfamily=FONT, zorder=5)
+        _txt(ax, cx, cy, label, fs=7.5, bold=True)
 
 
-def line(ax, x0, y0, x1, y1, color=C_ARROW, lw=1.2, ls="-"):
-    ax.plot([x0, x1], [y0, y1], color=color, lw=lw, ls=ls, zorder=2)
+def arrow(ax, x0, y0, x1, y1, label="", lpos="mid", loff=(0.15, 0)):
+    """Прямая стрелка."""
+    ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                arrowprops=dict(arrowstyle="-|>", color=C_LINE,
+                                lw=1.3, mutation_scale=11), zorder=3)
+    if label:
+        if lpos == "mid":
+            lx, ly = (x0+x1)/2 + loff[0], (y0+y1)/2 + loff[1]
+        else:
+            lx, ly = lpos
+        ax.text(lx, ly, label, ha="left", va="center",
+                fontsize=8, color="#444", fontfamily=FONT, zorder=6)
+
+
+def polyline(ax, pts, end_arrow=True):
+    """Ломаная линия (опционально со стрелкой в конце)."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    ax.plot(xs[:-1], ys[:-1], color=C_LINE, lw=1.3, zorder=3)
+    if end_arrow:
+        ax.annotate("", xy=pts[-1], xytext=pts[-2],
+                    arrowprops=dict(arrowstyle="-|>", color=C_LINE,
+                                    lw=1.3, mutation_scale=11), zorder=3)
+    else:
+        ax.plot([xs[-2], xs[-1]], [ys[-2], ys[-1]],
+                color=C_LINE, lw=1.3, zorder=3)
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# Основной рисунок
-# ══════════════════════════════════════════════════════════════════════════
-
 def draw(out_path: str) -> None:
-    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H), dpi=DPI)
+
+    fig, ax = plt.subplots(figsize=(FW, FH), dpi=DPI)
     fig.patch.set_facecolor(C_BG)
     ax.set_facecolor(C_BG)
-    ax.set_xlim(0, 18)
-    ax.set_ylim(0, 28)
+    ax.set_xlim(0, FW)
+    ax.set_ylim(0, FH)
+    ax.set_aspect("equal")
     ax.axis("off")
 
-    # ── заголовок схемы ────────────────────────────────────────────────
-    ax.text(9, 27.4,
-            "СХЕМА АЛГОРИТМА РАБОТЫ КОНТЕЙНЕРА SaaS Replit",
-            ha="center", va="center",
-            fontsize=11, fontweight="bold", fontfamily=FONT, color="#1A1A2E")
-    ax.text(9, 27.0,
-            "Программное средство «Анализатор безопасности HTTP-cookies»  |  ГОСТ 19.701-90",
-            ha="center", va="center",
-            fontsize=8.5, fontfamily=FONT, color="#444444")
+    # ── Размеры типовых блоков ────────────────────────────────────────
+    CX   = 8.0    # центральная ось
+    PW   = 6.0    # ширина блока «процесс»
+    PH   = 0.70   # высота блока «процесс»
+    DW   = 5.4    # диагональ ромба по горизонтали
+    DH   = 1.20   # диагональ ромба по вертикали
+    IW   = 5.6    # ширина параллелограмма
+    IH   = 0.72
+    STEP = 1.05   # шаг между центрами по Y
 
-    # ── координаты главной колонки (x = 9) ────────────────────────────
-    CX  = 9.0    # центр главной оси
-    BW  = 5.2    # ширина блока «процесс»
-    BH  = 0.58   # высота блока «процесс»
-    DW  = 4.6    # ширина ромба (полудиагональ = DW/2)
-    DH  = 0.9    # высота ромба (полудиагональ = DH/2)
-    GAP = 1.0    # шаг между центрами блоков
+    # ── Координаты блоков (Y убывает сверху вниз) ─────────────────────
+    # Инициализация
+    Y_start   = 27.0
+    Y_nix     = 25.8
+    Y_poetry  = 24.7
+    Y_migrate = 23.6
+    Y_run     = 22.5
 
-    # ── вертикальные позиции (y) — сверху вниз ────────────────────────
-    Y = {}
-    Y["start"]      = 26.3
-    Y["nix"]        = 25.3
-    Y["poetry"]     = 24.4
-    Y["migrate"]    = 23.5
-    Y["runserver"]  = 22.6
-    Y["wait_lbl"]   = 21.85
-    Y["wait"]       = 21.1    # ромб «Ожидание события»
-    Y["dec_type"]   = 19.8    # ромб «Тип события?»
-    Y["proxy"]      = 18.65   # левая ветка: HTTP-запрос
-    Y["mw"]         = 17.75
-    Y["route"]      = 16.85
-    Y["analyze"]    = 15.95
-    Y["count"]      = 15.05
-    Y["charts"]     = 14.15
-    Y["render"]     = 13.25
-    Y["response"]   = 12.2
-    Y["back_arr"]   = 11.6    # точка возврата к ромбу wait
-    Y["end"]        = 1.0
+    # Соединитель — метка цикла
+    Y_conn    = 21.55
 
-    # ── БЛОКИ ──────────────────────────────────────────────────────────
+    # Ромб «Тип события?»
+    Y_dec     = 20.35
+
+    # Ветка HTTPS (вниз по центру)
+    Y_proxy   = 19.0
+    Y_mw      = 17.9
+    Y_route   = 16.8
+    Y_analyze = 15.65
+    Y_count   = 14.55
+    Y_charts  = 13.45
+    Y_render  = 12.35
+    Y_resp    = 11.1   # параллелограмм
+    Y_conn2   = 9.9    # нижний соединитель
+
+    # Ветка SIGTERM (влево вниз)
+    Y_end     = 8.9
+
+    # Ветка StatReloader (вправо)
+    RX        = 13.5
+    RY        = 20.35   # на той же высоте, что ромб
+
+    # ── БЛОКИ ─────────────────────────────────────────────────────────
 
     # 1. Начало
-    term(ax, CX, Y["start"], BW, BH,
-         "НАЧАЛО\n(Инициализация контейнера)")
+    stadium(ax, CX, Y_start, PW, PH, "НАЧАЛО  (инициализация контейнера)")
 
-    # 2. Nix
-    proc(ax, CX, Y["nix"], BW, BH+0.12,
-         "Nix Store: загрузка python-3.12,\nbash, git, системных библиотек")
-
-    # 3. Poetry
-    proc(ax, CX, Y["poetry"], BW, BH+0.12,
+    # 2–5. Инициализация (прямоугольники)
+    rect(ax, CX, Y_nix, PW, PH,
+         "Nix: загрузка python-3.12, bash, git\nиз Nix Store (детерминированно)")
+    rect(ax, CX, Y_poetry, PW, PH,
          "poetry install --no-root\n(Django 5.0, matplotlib 3.10, …)")
+    rect(ax, CX, Y_migrate, PW, PH,
+         "python manage.py migrate\n(создание системных таблиц SQLite)")
+    rect(ax, CX, Y_run, PW, PH,
+         "Запуск StatReloader\n+ runserver  0.0.0.0 : 5000")
 
-    # 4. Migrate
-    proc(ax, CX, Y["migrate"], BW, BH,
-         "python manage.py migrate\n(создание системных таблиц Django)")
+    # Соединитель — начало цикла
+    connector(ax, CX, Y_conn, label="1")
+    ax.text(CX + 0.45, Y_conn, "начало цикла",
+            ha="left", va="center", fontsize=7.5,
+            color="#117A65", fontfamily=FONT, zorder=6)
 
-    # 5. Runserver
-    proc(ax, CX, Y["runserver"], BW, BH+0.12,
-         "Запуск StatReloader +\nrunserver 0.0.0.0:5000")
+    # 6. Ромб «Тип входящего события?»
+    diamond(ax, CX, Y_dec, DW, DH, "Тип входящего события?")
 
-    # -- метка цикла
-    ax.text(CX, Y["wait_lbl"], "◄ ЦИКЛ ОЖИДАНИЯ ►",
-            ha="center", va="center",
-            fontsize=8, color=C_WAIT, fontweight="bold", fontfamily=FONT)
+    # Метки ветвей ромба
+    ax.text(CX - 0.25, Y_dec - DH/2 - 0.12, "HTTPS-\nзапрос",
+            ha="center", va="top", fontsize=8, color=C_DEC,
+            fontfamily=FONT, fontweight="bold", zorder=6)
+    ax.text(CX + DW/2 + 0.12, Y_dec + 0.15, "изм.\nфайла",
+            ha="left", va="center", fontsize=8, color=C_DEC,
+            fontfamily=FONT, fontweight="bold", zorder=6)
+    ax.text(CX - DW/2 - 0.12, Y_dec + 0.15, "SIGTERM",
+            ha="right", va="center", fontsize=8, color=C_DEC,
+            fontfamily=FONT, fontweight="bold", zorder=6)
 
-    # 6. Ромб «Ожидание события»
-    dec(ax, CX, Y["wait"], DW+0.8, DH+0.3,
-        "Ожидание\nвходящего события", color=C_WAIT)
-
-    # 7. Ромб «Тип события?»
-    dec(ax, CX, Y["dec_type"], DW, DH+0.2, "Тип события?", color=C_DEC)
-
-    # ── Левая ветка: HTTPS-запрос (x = 9) ────────────────────────────
-    # 8. Прокси
-    proc(ax, CX, Y["proxy"], BW, BH+0.12,
-         "Прокси Replit:\nTLS-терминирование (443 → 5000)")
-
-    # 9. Middleware
-    proc(ax, CX, Y["mw"], BW, BH+0.24,
+    # 7–13. Ветка HTTPS (центральная колонка)
+    rect(ax, CX, Y_proxy, PW, PH,
+         "Прокси Replit: TLS-терминирование\n(443 → туннель → 5000)")
+    rect(ax, CX, Y_mw, PW, PH + 0.25,
          "Middleware-цепочка Django:\nSecurity → Session → Common\n→ CSRF → Auth → Messages")
-
-    # 10. Маршрутизация
-    proc(ax, CX, Y["route"], BW, BH,
+    rect(ax, CX, Y_route, PW, PH,
          "Маршрутизация:\n/  →  views.index(request)")
-
-    # 11. Анализ
-    proc(ax, CX, Y["analyze"], BW, BH+0.24,
-         "analyze_all_cookies(COOKIES)\n4 cookies × 7 правил = 28 проверок\n→ threats[0..16]")
-
-    # 12. Подсчёт категорий
-    proc(ax, CX, Y["count"], BW, BH+0.12,
-         "count_by_category(threats)\n→ {Перехват:4, Доступ:4, Изменение:8}")
-
-    # 13. Диаграммы
-    proc(ax, CX, Y["charts"], BW, BH+0.24,
-         "_build_chart_images(counts)\nmatplotlib (Agg backend):\n2 × PNG → base64 URI")
-
-    # 14. Render
-    proc(ax, CX, Y["render"], BW, BH+0.12,
+    rect(ax, CX, Y_analyze, PW, PH + 0.25,
+         "analyze_all_cookies(COOKIES)\n4 cookies × 7 правил → 28 проверок\n→ threats[0 … 15]  (16 угроз)")
+    rect(ax, CX, Y_count, PW, PH,
+         "count_by_category(threats)\n→ {Перехват: 4, Доступ: 4, Изменение: 8}")
+    rect(ax, CX, Y_charts, PW, PH + 0.25,
+         "_build_chart_images(counts)\nmatplotlib / Agg (headless):\nкруговая + гистограмма → base64")
+    rect(ax, CX, Y_render, PW, PH,
          "render(request, 'index.html', context)\nDjango-шаблонизатор → HTML (~70 КБ)")
 
-    # 15. Ответ (ввод/вывод)
-    io_box(ax, CX, Y["response"], BW, BH+0.12,
-           "HTTP 200 OK → mTLS-туннель\n→ прокси → TLS → браузер клиента")
+    # Ввод/Вывод — HTTP-ответ
+    parallelogram(ax, CX, Y_resp, IW, IH,
+                  "HTTP 200 OK  →  mTLS-туннель  →  прокси\n→  TLS-шифрование  →  браузер клиента")
 
-    # ── Правая ветка: Изменение файла ────────────────────────────────
-    RX = 14.5    # x правой ветки
-    RY_dec  = Y["dec_type"]
-    RY_rel  = Y["dec_type"] - 0.8
-    RY_proc = Y["dec_type"] - 1.65
+    # Соединитель — конец цикла
+    connector(ax, CX, Y_conn2, label="1")
+    ax.text(CX + 0.45, Y_conn2, "возврат в цикл",
+            ha="left", va="center", fontsize=7.5,
+            color="#117A65", fontfamily=FONT, zorder=6)
 
-    proc(ax, RX, RY_proc, 3.8, BH+0.12,
-         "StatReloader:\nобнаружение изменения файла\n→ перезапуск Django-процесса",
-         color="#6B4226")
+    # Ветка StatReloader (правая сторона)
+    predef_rect(ax, RX, RY, 4.2, PH + 0.25,
+                "StatReloader:\nобнаружение изменения файла\n→ перезапуск Django-процесса")
 
-    # ── Конец
-    term(ax, CX, Y["end"], BW, BH,
-         "КОНЕЦ (SIGTERM / остановка контейнера)", color="#7B2D8B")
+    # Конец
+    Y_end_box = Y_dec - DH/2 - 1.2
+    stadium(ax, CX - DW/2 - 1.5, Y_end_box, 3.5, PH,
+            "КОНЕЦ  (SIGTERM)", color="#6C1E4F")
 
-    # ══════════════════════════════════════════════════════════════════
-    # СТРЕЛКИ
-    # ══════════════════════════════════════════════════════════════════
+    # ── СТРЕЛКИ ────────────────────────────────────────────────────────
 
     # Начало → Nix
-    arr(ax, CX, Y["start"]-BH/2, CX, Y["nix"]+BH/2+0.06)
+    arrow(ax, CX, Y_start - PH/2, CX, Y_nix + PH/2)
     # Nix → Poetry
-    arr(ax, CX, Y["nix"]-BH/2-0.06, CX, Y["poetry"]+BH/2+0.06)
+    arrow(ax, CX, Y_nix - PH/2, CX, Y_poetry + PH/2)
     # Poetry → Migrate
-    arr(ax, CX, Y["poetry"]-BH/2-0.06, CX, Y["migrate"]+BH/2)
-    # Migrate → Runserver
-    arr(ax, CX, Y["migrate"]-BH/2, CX, Y["runserver"]+BH/2+0.06)
-    # Runserver → wait_lbl
-    arr(ax, CX, Y["runserver"]-BH/2-0.06, CX, Y["wait_lbl"]+0.12)
-    # wait_lbl → wait (ромб)
-    arr(ax, CX, Y["wait_lbl"]-0.12, CX, Y["wait"]+DH/2+0.15)
-    # wait → dec_type
-    arr(ax, CX, Y["wait"]-DH/2-0.15, CX, Y["dec_type"]+DH/2+0.1)
+    arrow(ax, CX, Y_poetry - PH/2, CX, Y_migrate + PH/2)
+    # Migrate → Run
+    arrow(ax, CX, Y_migrate - PH/2, CX, Y_run + PH/2)
+    # Run → Соединитель-цикл
+    arrow(ax, CX, Y_run - PH/2, CX, Y_conn + 0.28)
+    # Соединитель-цикл → Ромб
+    arrow(ax, CX, Y_conn - 0.28, CX, Y_dec + DH/2)
 
-    # dec_type → proxy (HTTPS-запрос, вниз по центру)
-    arr(ax, CX, Y["dec_type"]-DH/2-0.1, CX, Y["proxy"]+BH/2+0.06,
-        label="HTTPS-запрос")
-    # proxy → mw
-    arr(ax, CX, Y["proxy"]-BH/2-0.06, CX, Y["mw"]+BH/2+0.12)
-    # mw → route
-    arr(ax, CX, Y["mw"]-BH/2-0.12, CX, Y["route"]+BH/2)
-    # route → analyze
-    arr(ax, CX, Y["route"]-BH/2, CX, Y["analyze"]+BH/2+0.12)
-    # analyze → count
-    arr(ax, CX, Y["analyze"]-BH/2-0.12, CX, Y["count"]+BH/2+0.06)
-    # count → charts
-    arr(ax, CX, Y["count"]-BH/2-0.06, CX, Y["charts"]+BH/2+0.12)
-    # charts → render
-    arr(ax, CX, Y["charts"]-BH/2-0.12, CX, Y["render"]+BH/2+0.06)
-    # render → response
-    arr(ax, CX, Y["render"]-BH/2-0.06, CX, Y["response"]+BH/2+0.06)
+    # Ромб → Proxy (HTTPS-запрос, вниз)
+    arrow(ax, CX, Y_dec - DH/2, CX, Y_proxy + PH/2)
+    # Proxy → MW
+    arrow(ax, CX, Y_proxy - PH/2, CX, Y_mw + (PH+0.25)/2)
+    # MW → Route
+    arrow(ax, CX, Y_mw - (PH+0.25)/2, CX, Y_route + PH/2)
+    # Route → Analyze
+    arrow(ax, CX, Y_route - PH/2, CX, Y_analyze + (PH+0.25)/2)
+    # Analyze → Count
+    arrow(ax, CX, Y_analyze - (PH+0.25)/2, CX, Y_count + PH/2)
+    # Count → Charts
+    arrow(ax, CX, Y_count - PH/2, CX, Y_charts + (PH+0.25)/2)
+    # Charts → Render
+    arrow(ax, CX, Y_charts - (PH+0.25)/2, CX, Y_render + PH/2)
+    # Render → Resp (параллелограмм)
+    arrow(ax, CX, Y_render - PH/2, CX, Y_resp + IH/2)
+    # Resp → Соединитель-конец-цикла
+    arrow(ax, CX, Y_resp - IH/2, CX, Y_conn2 + 0.28)
 
-    # response → возврат к циклу (линия влево и вверх)
-    line(ax, CX, Y["response"]-BH/2-0.06, CX, Y["back_arr"])
-    line(ax, CX, Y["back_arr"], 2.8, Y["back_arr"])
-    line(ax, 2.8, Y["back_arr"], 2.8, Y["wait"]+0.05)
-    arr(ax, 2.8, Y["wait"]+0.05, CX-DW/2-0.4, Y["wait"],
-        label="возврат в цикл")
+    # Соединитель-конец-цикла → (линия вправо → вверх → к соединителю-начала)
+    conn2_to_loop_x = CX + PW/2 + 0.8
+    loop_up_x = CX + PW/2 + 0.8
+    polyline(ax, [
+        (CX, Y_conn2),
+        (conn2_to_loop_x, Y_conn2),
+        (loop_up_x, Y_conn + 0.02),
+        (CX + 0.28, Y_conn + 0.02),
+    ])
 
-    # dec_type → правая ветка (Изменение файла)
-    arr(ax, CX+DW/2, Y["dec_type"], RX, RY_dec,
-        label="изм. файла")
-    # правая ветка → возврат (линия вниз и влево к wait)
-    line(ax, RX, RY_proc-BH/2-0.06, RX, Y["wait"])
-    arr(ax, RX, Y["wait"], CX+DW/2+0.4, Y["wait"],
-        label="возврат в цикл")
+    # Ромб → StatReloader (ВПРАВО: изм. файла)
+    arrow(ax, CX + DW/2, Y_dec, RX - 4.2/2, RY)
+    # StatReloader → возврат к соединителю (вверх → влево)
+    stat_top = RY + (PH + 0.25)/2
+    polyline(ax, [
+        (RX, stat_top),
+        (RX, Y_conn + 0.02),
+        (CX + 0.28, Y_conn + 0.02),
+    ])
 
-    # wait → конец (SIGTERM — вниз влево)
-    line(ax, CX-DW/2-0.4, Y["wait"], 2.0, Y["wait"])
-    line(ax, 2.0, Y["wait"], 2.0, Y["end"])
-    arr(ax, 2.0, Y["end"], CX-BW/2, Y["end"], label="SIGTERM")
+    # Ромб → КОНЕЦ (ВЛЕВО: SIGTERM)
+    end_cx = CX - DW/2 - 1.5
+    polyline(ax, [
+        (CX - DW/2, Y_dec),
+        (end_cx, Y_dec),
+        (end_cx, Y_end_box + PH/2),
+    ])
 
-    # ══════════════════════════════════════════════════════════════════
-    # Легенда
-    # ══════════════════════════════════════════════════════════════════
-    lx, ly = 0.3, 5.5
-    legend_items = [
-        (C_TERM,  "Терминатор (начало / конец)"),
-        (C_PROC,  "Процесс"),
-        (C_DEC,   "Решение / ветвление"),
-        (C_IO,    "Ввод / вывод"),
-        (C_WAIT,  "Ожидание / цикл"),
-        ("#6B4226", "Фоновый процесс (StatReloader)"),
+    # ── ЗАГОЛОВОК СХЕМЫ ───────────────────────────────────────────────
+    ax.text(FW/2, 27.7,
+            "СХЕМА АЛГОРИТМА РАБОТЫ КОНТЕЙНЕРА",
+            ha="center", va="center", fontsize=12,
+            fontweight="bold", fontfamily=FONT, color="#1A1A2E", zorder=6)
+    ax.text(FW/2, 27.35,
+            f"ПС «Анализатор безопасности HTTP-cookies»  |  v1.1.0  |  ГОСТ 19.701-90",
+            ha="center", va="center", fontsize=9,
+            fontfamily=FONT, color="#555", zorder=6)
+
+    # ── ЛЕГЕНДА ───────────────────────────────────────────────────────
+    LX = 0.35
+    LY = 10.5
+    ax.text(LX, LY + 0.5, "Условные обозначения (ГОСТ 19.701-90):",
+            fontsize=8.5, fontweight="bold", fontfamily=FONT,
+            color="#1A1A2E", zorder=6)
+    items = [
+        (C_TERM,  "стадион",     "Терминатор (начало / конец)"),
+        (C_PROC,  "rect",        "Процесс"),
+        (C_DEC,   "diamond",     "Решение / ветвление"),
+        (C_IO,    "para",        "Ввод / вывод"),
+        (C_CONN,  "circle",      "Соединитель"),
+        (C_STAT,  "predef",      "Предопределённый процесс (StatReloader)"),
     ]
-    ax.text(lx, ly+0.55, "Условные обозначения (ГОСТ 19.701-90):",
-            fontsize=8, fontweight="bold", fontfamily=FONT,
-            color="#1A1A2E", va="center")
-    for i, (c, lbl) in enumerate(legend_items):
-        iy = ly - i*0.42
-        box = FancyBboxPatch((lx, iy-0.15), 0.4, 0.3,
-                              boxstyle="round,pad=0.04",
-                              facecolor=c, edgecolor="white",
+    for i, (c, shape, lbl) in enumerate(items):
+        iy = LY - i * 0.58
+        if shape == "circle":
+            circ = plt.Circle((LX + 0.22, iy), 0.2,
+                              facecolor=c, edgecolor=C_WHITE,
                               linewidth=0.8, zorder=5)
-        ax.add_patch(box)
-        ax.text(lx+0.52, iy, lbl,
-                fontsize=8, fontfamily=FONT,
-                color="#333333", va="center", zorder=5)
+            ax.add_patch(circ)
+        elif shape == "diamond":
+            pts = [(LX+0.22, iy+0.22), (LX+0.5, iy),
+                   (LX+0.22, iy-0.22), (LX-0.06, iy)]
+            ax.add_patch(Polygon(pts, closed=True,
+                                 facecolor=c, edgecolor=C_WHITE,
+                                 linewidth=0.8, zorder=5))
+        elif shape == "para":
+            d = 0.1
+            pts = [(LX-0.06+d, iy+0.2), (LX+0.5+d, iy+0.2),
+                   (LX+0.5-d, iy-0.2), (LX-0.06-d, iy-0.2)]
+            ax.add_patch(Polygon(pts, closed=True,
+                                 facecolor=c, edgecolor=C_WHITE,
+                                 linewidth=0.8, zorder=5))
+        elif shape == "predef":
+            ax.add_patch(plt.Rectangle((LX-0.06, iy-0.2), 0.56, 0.4,
+                                       facecolor=c, edgecolor=C_WHITE,
+                                       linewidth=0.8, zorder=5))
+            for sx in [LX-0.06+0.1, LX+0.5-0.1]:
+                ax.plot([sx, sx], [iy-0.2, iy+0.2],
+                        color=C_WHITE, lw=0.7, zorder=6)
+        else:  # rect / stादion — показываем маленький прямоугольник
+            ax.add_patch(plt.Rectangle((LX-0.06, iy-0.2), 0.56, 0.4,
+                                       facecolor=c, edgecolor=C_WHITE,
+                                       linewidth=0.8, zorder=5))
+        ax.text(LX + 0.7, iy, lbl, fontsize=8.5, va="center",
+                fontfamily=FONT, color="#333", zorder=6)
 
-    # Штамп
-    ax.text(0.3, 0.55,
-            f"Обозначение: АБС.00001-01  |  Версия: 1.1.0  |  "
-            f"ГОСТ 19.701-90  |  ЛР8 «Сопровождение ПО»",
-            fontsize=7, fontfamily=FONT, color="#888888")
+    # ── ШТАМП ─────────────────────────────────────────────────────────
+    stamp = [
+        ("Обозначение", "АБС.00001-01"),
+        ("Документ",    "Схема алгоритма"),
+        ("Версия",      "1.1.0"),
+        ("ГОСТ",        "19.701-90"),
+        ("Лист",        "1"),
+    ]
+    sx0, sy0 = 0.3, 3.6
+    bw, bh = 2.5, 0.45
+    for i, (k, v) in enumerate(stamp):
+        bx = sx0
+        by = sy0 - i * bh
+        ax.add_patch(plt.Rectangle((bx, by - bh), bw * 2, bh,
+                                   facecolor="white", edgecolor="#AAAAAA",
+                                   linewidth=0.6, zorder=5))
+        ax.add_patch(plt.Rectangle((bx, by - bh), bw, bh,
+                                   facecolor="#E8ECF0", edgecolor="#AAAAAA",
+                                   linewidth=0.6, zorder=5))
+        ax.text(bx + bw/2, by - bh/2, k,
+                ha="center", va="center", fontsize=7.5,
+                fontfamily=FONT, color="#555", zorder=6)
+        ax.text(bx + bw + bw/2, by - bh/2, v,
+                ha="center", va="center", fontsize=7.5,
+                fontweight="bold", fontfamily=FONT, color="#1A1A2E", zorder=6)
 
-    plt.tight_layout(pad=0.3)
+    # ── НУМЕРАЦИЯ БЛОКОВ ──────────────────────────────────────────────
+    num_items = [
+        (CX + PW/2 + 0.12, Y_nix,     "1"),
+        (CX + PW/2 + 0.12, Y_poetry,  "2"),
+        (CX + PW/2 + 0.12, Y_migrate, "3"),
+        (CX + PW/2 + 0.12, Y_run,     "4"),
+        (CX + PW/2 + 0.12, Y_proxy,   "5"),
+        (CX + PW/2 + 0.12, Y_mw,      "6"),
+        (CX + PW/2 + 0.12, Y_route,   "7"),
+        (CX + PW/2 + 0.12, Y_analyze, "8"),
+        (CX + PW/2 + 0.12, Y_count,   "9"),
+        (CX + PW/2 + 0.12, Y_charts,  "10"),
+        (CX + PW/2 + 0.12, Y_render,  "11"),
+        (CX + PW/2 + 0.12, Y_resp,    "12"),
+    ]
+    for nx, ny, n in num_items:
+        ax.text(nx, ny, n, ha="left", va="center",
+                fontsize=7.5, color="#888", fontfamily=FONT, zorder=6)
+
+    plt.tight_layout(pad=0.2)
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=DPI, bbox_inches="tight", facecolor=C_BG)
+    fig.savefig(out_path, dpi=DPI, bbox_inches="tight",
+                facecolor=C_BG)
     plt.close(fig)
-    print(f"✓ Flowchart saved: {out_path}")
+    print(f"✓ Flowchart: {out_path}")
 
 
 if __name__ == "__main__":
