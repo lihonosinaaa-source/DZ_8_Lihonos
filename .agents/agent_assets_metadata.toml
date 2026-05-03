@@ -5,4 +5,10 @@ generated = []
 id = "tAccahmgjYg8zDpgd0LoY"
 uri = "file://docs/ЕСПД_cookie_analyzer.docx"
 type = "word_document"
-title = "ЕСПД_cookie_analyzer — полный комплект (8 документов)"
+title = "Обновлённый комплект ЕСПД v1.1.0"
+
+[[outputs]]
+id = "K9wMoq9WVY5ByUywHMNj-"
+uri = "file://docs/Отчет_ЛР8_cookie_analyzer.docx"
+type = "word_document"
+title = "Отчёт по ЛР8 — Сопровождение ПО"
