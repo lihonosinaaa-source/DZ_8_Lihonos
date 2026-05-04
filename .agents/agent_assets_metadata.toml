@@ -5,7 +5,7 @@ generated = []
 id = "tAccahmgjYg8zDpgd0LoY"
 uri = "file://docs/ЕСПД_cookie_analyzer.docx"
 type = "word_document"
-title = "ЕСПД cookie_analyzer — обновлён для ЛР8 (91 КБ)"
+title = "ЕСПД — обновлён под автоматизированные HTTPS-тесты"
 
 [[outputs]]
 id = "K9wMoq9WVY5ByUywHMNj-"

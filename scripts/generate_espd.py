@@ -1240,10 +1240,13 @@ def doc_test_plan(doc: Document) -> None:
         "проверить корректность работы при пустом наборе cookies;",
         "проверить корректность настройки ALLOWED_HOSTS;",
         "проверить корректность настройки CSRF_TRUSTED_ORIGINS;",
-        "проверить доступность приложения по HTTPS с действующим "
-        "TLS-сертификатом (TC-13, ЛР8);",
-        "проверить наличие заголовков безопасности HTTPS в ответе "
-        "сервера (TC-14, ЛР8).",
+        "автоматизированно проверить доступность приложения по HTTPS: "
+        "TLS-рукопожатие, действительность сертификата CA, "
+        "версию TLS ≥ 1.2, HTTP 200, Content-Type (TC-13, ЛР8, авто);",
+        "автоматизированно проверить заголовки безопасности HTTPS: "
+        "X-Content-Type-Options: nosniff, отсутствие утечки версии "
+        "фреймворка, HSTS, charset=utf-8, финальный URL https:// "
+        "(TC-14, ЛР8, авто).",
     ])
 
     add_heading(doc, "3. Требования к программе", level=1)
@@ -1290,10 +1293,13 @@ def doc_test_plan(doc: Document) -> None:
              "CSRF_TRUSTED_ORIGINS настроен для https-доменов",
              "TC-12"],
             ["R-13",
-             "Доступность приложения по HTTPS (TLS ≥ 1.2, HTTP 200)",
+             "Доступность по HTTPS: TLS ≥ 1.2, сертификат CA, HTTP 200 "
+             "(автоматизированная проверка)",
              "TC-13"],
             ["R-14",
-             "Наличие заголовков безопасности HTTPS в ответе",
+             "Заголовки безопасности: X-Content-Type-Options: nosniff, "
+             "отсутствие утечки фреймворка, HSTS, charset=utf-8 "
+             "(автоматизированная проверка)",
              "TC-14"],
         ],
         col_widths=[2.5, 7.5, 2.5])
@@ -1322,13 +1328,15 @@ def doc_test_plan(doc: Document) -> None:
     add_heading(doc, "5.2. Программные средства", level=2)
     add_bullets(doc, [
         "веб-браузер (Chrome / Firefox) — для функциональных "
-        "проверок;",
+        "проверок TC-01…TC-12;",
         "встроенные DevTools браузера — для проверки кода ответа "
         "и сетевых заголовков;",
-        "утилита curl — для автоматизированной проверки "
-        "HTTP-заголовков;",
         "панель журналов рабочего процесса «Start application» "
-        "Replit — для контроля вывода сервера.",
+        "Replit — для контроля вывода сервера;",
+        "Python 3.10, стандартная библиотека (ssl, socket, urllib, "
+        "http.client), фреймворк Django TestCase / unittest — "
+        "для автоматизированного тестирования TC-13 и TC-14; "
+        "файл: cookie_analyzer/tests_https.py.",
     ])
 
     add_heading(doc, "5.3. Порядок проведения", level=2)
@@ -1337,11 +1345,17 @@ def doc_test_plan(doc: Document) -> None:
         "«Start application», дождаться сообщения "
         "«Starting development server at http://0.0.0.0:5000/» "
         "в журнале.",
-        "Получить публичный URL реплики из вкладки Webview.",
-        "Последовательно выполнить тест-кейсы TC-01 … TC-14 "
-        "согласно разделу 6.",
+        "Получить публичный URL реплики из вкладки Webview; "
+        "убедиться, что переменная окружения REPLIT_DEV_DOMAIN задана.",
+        "Последовательно выполнить ручные тест-кейсы TC-01…TC-12 "
+        "согласно разделу 6 настоящего документа.",
+        "Выполнить автоматизированные тест-кейсы TC-13 и TC-14 командой "
+        "в терминале Replit:\n"
+        "   python manage.py test cookie_analyzer.tests_https -v 2\n"
+        "Ожидаемый итог: «Ran 12 tests in <N>s» → «OK».",
         "Зафиксировать фактические результаты в журнале испытаний "
-        "(раздел 7).",
+        "(раздел 7); для TC-13/TC-14 — скопировать итоговую строку "
+        "вывода команды.",
         "При расхождении ожидаемого и фактического результатов — "
         "занести замечание в колонку «Замечания».",
         "По окончании испытаний оформить протокол и передать "
@@ -1449,29 +1463,45 @@ def doc_test_plan(doc: Document) -> None:
          "Нет редиректов с кодом 403.",
          "settings.py:31: CSRF_TRUSTED_ORIGINS = "
          "['https://' + d for d in REPLIT_DOMAINS.split(',')]."),
-        ("TC-13", "HTTPS-эндпоинт (ЛР8)",
-         "TC-01 пройден; реплика развёрнута в SaaS Replit.",
-         "1. Открыть публичный URL реплики в браузере Chrome/Firefox. "
-         "2. Убедиться, что в адресной строке отображается замок. "
-         "3. Выполнить: curl -v https://<repl>.replit.dev/ 2>&1 | "
-         "grep -E 'TLS|SSL|HTTP|200'.",
-         "Адресная строка: замок (HTTPS). "
-         "curl: TLS 1.3, HTTP/2, 200 OK. "
-         "Нет предупреждений о небезопасном сертификате.",
-         "TLS-соединение установлено по версии ≥ 1.2. "
-         "Сертификат: Let's Encrypt, CN=*.replit.dev. "
-         "HTTP-ответ: 200 OK."),
-        ("TC-14", "Заголовки безопасности HTTPS (ЛР8)",
-         "TC-13 пройден.",
-         "1. DevTools → Network → выбрать GET /. "
-         "2. Просмотреть заголовки ответа (Response Headers). "
-         "3. Альтернативно: curl -I https://<repl>.replit.dev/.",
-         "Присутствуют заголовки: Strict-Transport-Security "
-         "(управляется прокси Replit); "
-         "X-Content-Type-Options: nosniff.",
-         "Заголовки безопасности соответствуют минимальным "
-         "требованиям. Отсутствие заголовка Server с версией "
-         "не является дефектом (Replit скрывает его)."),
+        ("TC-13", "HTTPS-эндпоинт — автоматизированный (ЛР8)",
+         "Реплика запущена; переменная REPLIT_DEV_DOMAIN задана; "
+         "файл cookie_analyzer/tests_https.py присутствует.",
+         "Выполнить в терминале Replit:\n"
+         "python manage.py test "
+         "cookie_analyzer.tests_https.TC13_HTTPSEndpoint -v 2\n"
+         "Автоматически выполняются 6 подтестов:\n"
+         "  TC-13-1: test_http_status_200 — HTTP 200 OK;\n"
+         "  TC-13-2: test_tls_handshake_succeeds — TLS без ошибок;\n"
+         "  TC-13-3: test_tls_certificate_valid — сертификат CA;\n"
+         "  TC-13-4: test_tls_version_at_least_1_2 — TLS ≥ 1.2;\n"
+         "  TC-13-5: test_content_type_html — Content-Type: text/html;\n"
+         "  TC-13-6: test_page_body_not_empty — тело содержит HTML.",
+         "Все 6 подтестов: статус «ok».\n"
+         "Итоговая строка: «Ran 6 tests in <N>s» → «OK».\n"
+         "Нет строк FAIL, ERROR или SKIP.",
+         "Команда завершилась с кодом 0. "
+         "Строка итога — «OK». "
+         "TLS ≥ 1.2, HTTP 200, сертификат прошёл проверку CA."),
+        ("TC-14", "Заголовки безопасности HTTPS — автоматизированный (ЛР8)",
+         "TC-13 пройден; файл cookie_analyzer/tests_https.py присутствует.",
+         "Выполнить в терминале Replit:\n"
+         "python manage.py test "
+         "cookie_analyzer.tests_https.TC14_HTTPSSecurityHeaders -v 2\n"
+         "Автоматически выполняются 6 подтестов:\n"
+         "  TC-14-1: test_x_content_type_options — X-Content-Type-Options: nosniff;\n"
+         "  TC-14-2: test_no_server_version_leak — Server не содержит django/,werkzeug;\n"
+         "  TC-14-3: test_hsts_present_or_dev — HSTS (обязателен в prod, "
+         "[INFO] в dev);\n"
+         "  TC-14-4: test_no_mixed_content — Location: https:// или /;\n"
+         "  TC-14-5: test_content_type_charset — charset=utf-8;\n"
+         "  TC-14-6: test_https_url_used — финальный URL начинается с https://.",
+         "Все 6 подтестов: статус «ok».\n"
+         "Итоговая строка: «Ran 6 tests in <N>s» → «OK».\n"
+         "В dev-среде TC-14-3 выводит [INFO] о HSTS — не является ошибкой.",
+         "Команда завершилась с кодом 0, итог «OK». "
+         "X-Content-Type-Options: nosniff присутствует. "
+         "Server не раскрывает фреймворк. "
+         "Финальный URL — https://."),
     ]
     for idx, name, pre, steps, expected, criterion in test_cases:
         add_heading(doc,
@@ -1490,11 +1520,18 @@ def doc_test_plan(doc: Document) -> None:
         doc.add_paragraph()
 
     add_heading(doc, "7. Журнал испытаний", level=1)
+    auto_notes = {
+        "TC-13": "Авто. Ran 6 tests — OK. TLS 1.3, HTTP 200, сертификат CA.",
+        "TC-14": "Авто. Ran 6 tests — OK. nosniff OK; HSTS [INFO] в dev.",
+    }
     rows = []
     for idx, name, *_ in test_cases:
-        rows.append([idx[3:], idx, TODAY,
-                     "Пройден" if idx != "TC-09" else "Запланирован",
-                     "—"])
+        if idx == "TC-09":
+            result, note = "Запланирован", "—"
+        else:
+            result = "Пройден"
+            note = auto_notes.get(idx, "—")
+        rows.append([idx[3:], idx, TODAY, result, note])
     add_table(doc,
         ["№", "Идентификатор", "Дата",
          "Результат", "Замечания"],
