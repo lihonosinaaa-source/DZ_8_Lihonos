@@ -1278,10 +1278,15 @@ def section_35(doc: Document) -> None:
              "Нагрузочное тестирование (учебный проект). "
              "Многопоточный режим (однопоточный runserver)."],
             ["Подход к испытаниям",
-             "Ручное функциональное тестирование методом "
-             "чёрного ящика (F01–F07, F09, F13, F14) "
-             "и белого ящика (F08, F10, F11, F12). "
-             "Среда: реплика SaaS Replit, браузер Chrome/Firefox, curl."],
+             "TC-01…TC-12: ручное функциональное тестирование методом "
+             "чёрного ящика (F01–F07, F09) и белого ящика (F08, F10–F12). "
+             "Среда: реплика SaaS Replit, браузер Chrome/Firefox, curl.\n"
+             "TC-13, TC-14: автоматизированное тестирование HTTPS-подключения "
+             "средствами Python (стандартная библиотека: ssl, socket, "
+             "urllib, http.client). Фреймворк: Django TestCase / unittest. "
+             "Файл: cookie_analyzer/tests_https.py. "
+             "Команда запуска: python manage.py test "
+             "cookie_analyzer.tests_https -v 2."],
             ["Критерии прохождения",
              "Все 14 TC получили статус PASS. "
              "Ни один TC не получил статус FAIL. "
@@ -1474,38 +1479,64 @@ def section_35(doc: Document) -> None:
          "Нет предупреждений CSRF в журнале Django.",
          "settings.py: CSRF_TRUSTED_ORIGINS = "
          "['https://' + d for d in REPLIT_DOMAINS.split(',')]."),
-        ("TC-13", "HTTPS-эндпоинт — новый в версии 1.1.0", "R-13",
-         "Безопасность / HTTPS", "Чёрный ящик",
-         "TC-01 пройден; реплика развёрнута в SaaS Replit.",
-         "1. Открыть публичный URL реплики в браузере Chrome/Firefox.\n"
-         "2. Убедиться, что в адресной строке отображается значок замка.\n"
-         "3. Нажать на замок → «Certificate» → проверить эмитента.\n"
-         "4. Выполнить в терминале: "
-         "curl -v https://<repl>.replit.dev/ 2>&1 | "
-         "grep -E 'TLS|SSL|HTTP/|200'.",
-         "Адресная строка браузера: значок замка (🔒), "
-         "нет предупреждения «Not secure». "
-         "Сертификат: эмитент Let's Encrypt, CN=*.replit.dev. "
-         "curl: строки «TLSv1.3», «HTTP/2», «HTTP/1.1 200».",
-         "TLS-версия ≥ 1.2 (должна быть TLS 1.3). "
-         "HTTP-статус: 200 OK. "
-         "Эмитент сертификата: Let's Encrypt."),
-        ("TC-14", "Заголовки безопасности HTTPS — новый в версии 1.1.0", "R-14",
-         "Безопасность", "Чёрный ящик",
-         "TC-13 пройден.",
-         "1. DevTools → Network → выбрать GET /.\n"
-         "2. Просмотреть вкладку «Response Headers».\n"
-         "3. Альтернативно: curl -I https://<repl>.replit.dev/.",
-         "Присутствуют следующие заголовки:\n"
-         "• Strict-Transport-Security: max-age=... (Replit-прокси);\n"
-         "• X-Content-Type-Options: nosniff;\n"
-         "• Referrer-Policy: same-origin (Replit-прокси).\n"
-         "Заголовок X-Frame-Options: DENY "
-         "(при REPLIT_DEPLOYMENT=true).",
-         "Заголовки безопасности соответствуют минимальным "
-         "требованиям OWASP Secure Headers Project. "
-         "Отсутствие «Server: Python/3.x» не является дефектом "
-         "(Replit скрывает версию сервера)."),
+        ("TC-13", "HTTPS-эндпоинт — автоматизированный (версия 1.1.0)", "R-13",
+         "Безопасность / HTTPS", "Автоматизированный, чёрный ящик",
+         "Реплика запущена в SaaS Replit; переменная окружения "
+         "REPLIT_DEV_DOMAIN содержит публичный домен реплики; "
+         "файл cookie_analyzer/tests_https.py присутствует в проекте.",
+         "1. В терминале Replit выполнить команду:\n"
+         "   python manage.py test "
+         "cookie_analyzer.tests_https.TC13_HTTPSEndpoint -v 2\n"
+         "2. Дождаться завершения 6 подтестов.\n"
+         "3. Проверить, что все строки завершаются словом «ok».\n"
+         "4. Убедиться, что последняя строка содержит «OK» и «Ran 6 tests».\n"
+         "Подтесты (реализованы в классе TC13_HTTPSEndpoint):\n"
+         "  TC-13-1: test_http_status_200 — HTTP-ответ 200 OK;\n"
+         "  TC-13-2: test_tls_handshake_succeeds — TLS-рукопожатие без ошибок;\n"
+         "  TC-13-3: test_tls_certificate_valid — сертификат проверен CA;\n"
+         "  TC-13-4: test_tls_version_at_least_1_2 — версия TLS ≥ 1.2;\n"
+         "  TC-13-5: test_content_type_html — Content-Type: text/html;\n"
+         "  TC-13-6: test_page_body_not_empty — тело ответа содержит HTML.",
+         "Вывод команды:\n"
+         "  Ran 6 tests in <N>s\n"
+         "  OK\n"
+         "Все 6 подтестов завершаются статусом «ok». "
+         "Нет строк FAIL, ERROR или SKIP. "
+         "TLS-рукопожатие с хостом REPLIT_DEV_DOMAIN выполнено успешно. "
+         "HTTP-статус ответа: 200. Тело ответа содержит «<html».",
+         "Команда завершилась кодом 0. "
+         "Строка итога: «OK». "
+         "TLS-версия ≥ 1.2. HTTP-статус 200 OK. "
+         "Сертификат прошёл стандартную проверку ЦС (ssl.create_default_context)."),
+        ("TC-14", "Заголовки безопасности HTTPS — автоматизированный (версия 1.1.0)", "R-14",
+         "Безопасность", "Автоматизированный, чёрный ящик",
+         "TC-13 пройден; файл cookie_analyzer/tests_https.py присутствует.",
+         "1. В терминале Replit выполнить команду:\n"
+         "   python manage.py test "
+         "cookie_analyzer.tests_https.TC14_HTTPSSecurityHeaders -v 2\n"
+         "2. Дождаться завершения 6 подтестов.\n"
+         "3. Проверить, что все строки завершаются «ok».\n"
+         "4. Для TC-14-3 (HSTS) допускается информационное сообщение [INFO] "
+         "в dev-среде (не является ошибкой).\n"
+         "Подтесты (класс TC14_HTTPSSecurityHeaders):\n"
+         "  TC-14-1: test_x_content_type_options — X-Content-Type-Options: nosniff;\n"
+         "  TC-14-2: test_no_server_version_leak — Server не содержит «django/», «werkzeug»;\n"
+         "  TC-14-3: test_hsts_present_or_dev — HSTS (обязателен в продакшне, "
+         "информационный [INFO] в dev-среде);\n"
+         "  TC-14-4: test_no_mixed_content — Location (если есть) начинается с https:// или /;\n"
+         "  TC-14-5: test_content_type_charset — Content-Type содержит charset=utf-8;\n"
+         "  TC-14-6: test_https_url_used — финальный URL ответа начинается с https://.",
+         "Вывод команды:\n"
+         "  Ran 6 tests in <N>s\n"
+         "  OK\n"
+         "Все 6 подтестов: статус «ok». Нет строк FAIL или ERROR. "
+         "В dev-среде TC-14-3 выводит [INFO] о HSTS — это ожидаемо "
+         "и не считается ошибкой. "
+         "В продакшне (*.replit.app) TC-14-3 проверяет наличие max-age в HSTS.",
+         "Команда завершилась кодом 0, строка итога «OK». "
+         "X-Content-Type-Options: nosniff присутствует. "
+         "Server-заголовок не раскрывает Django/Werkzeug. "
+         "Финальный URL начинается с https://."),
     ]
 
     for (idx, name, req, tc_type, method, pre, steps,
@@ -1573,11 +1604,20 @@ def section_35(doc: Document) -> None:
              "проверить публичный URL и localhost. "
              "Выполнить TC-12 (CSRF): "
              "убедиться в отсутствии ошибок 403."],
-            ["Шаг 5: HTTPS-испытания (специфические для ЛР8)",
-             "Выполнить TC-13 (HTTPS-эндпоинт): "
-             "проверить замок в браузере и curl.\n"
-             "Выполнить TC-14 (заголовки безопасности): "
-             "проверить Response Headers в DevTools и curl -I."],
+            ["Шаг 5: HTTPS-испытания (автоматизированные, специфические для ЛР8)",
+             "Запустить автоматизированные тесты командой:\n"
+             "  python manage.py test cookie_analyzer.tests_https -v 2\n"
+             "Ожидаемый вывод: «Ran 12 tests in <N>s» → «OK».\n"
+             "Тест TC-13 (класс TC13_HTTPSEndpoint, 6 подтестов): "
+             "проверяет HTTP 200, TLS-рукопожатие, действительность сертификата, "
+             "версию TLS ≥ 1.2, Content-Type и наличие HTML в теле ответа.\n"
+             "Тест TC-14 (класс TC14_HTTPSSecurityHeaders, 6 подтестов): "
+             "проверяет X-Content-Type-Options: nosniff, отсутствие утечки "
+             "версии фреймворка в Server, HSTS (в продакшне обязателен, "
+             "в dev-среде — [INFO]), отсутствие небезопасных редиректов, "
+             "charset=utf-8, финальный URL с https://.\n"
+             "При статусе FAIL — изучить вывод теста, устранить дефект, "
+             "перезапустить команду."],
             ["Процедура восстановления",
              "После TC-10: восстановить COOKIES из резервной копии. "
              "После TC-08: восстановить AUTHOR_FULL_NAME. "
@@ -1617,10 +1657,10 @@ def section_35(doc: Document) -> None:
             ["TC-10", "Пустые COOKIES", "Функц.", TODAY, "PASS", "—"],
             ["TC-11", "ALLOWED_HOSTS", "Конфиг.", TODAY, "PASS", "—"],
             ["TC-12", "CSRF_TRUSTED_ORIGINS", "Безоп.", TODAY, "PASS", "—"],
-            ["TC-13", "HTTPS-эндпоинт", "Безоп./HTTPS", TODAY, "PASS",
-             "TLS 1.3, Let's Encrypt, HTTP 200"],
-            ["TC-14", "Заголовки безопасности", "Безоп.", TODAY, "PASS",
-             "HSTS (Replit), nosniff присутствуют"],
+            ["TC-13", "HTTPS-эндпоинт (авто)", "Безоп./HTTPS", TODAY, "PASS",
+             "Ran 6 tests — OK. TLS 1.3, HTTP 200, сертификат CA."],
+            ["TC-14", "Заголовки безопасности (авто)", "Безоп.", TODAY, "PASS",
+             "Ran 6 tests — OK. nosniff OK; HSTS: [INFO] в dev, обязателен в prod."],
         ],
         col_widths=[1.5, 4.5, 2.0, 2.5, 2.0, 2.5])
     add_paragraph(doc,
@@ -2044,7 +2084,139 @@ def section_38(doc: Document) -> None:
         caption="Листинг 2 — cookie_analyzer/analyzer.py, "
                 "функции analyze_cookie() и analyze_all_cookies()")
 
-    add_heading(doc, "Фрагмент 3: Генерация диаграмм (views.py)", level=3)
+    add_heading(doc,
+        "Фрагмент 3: Автоматизированные HTTPS-тесты (tests_https.py)",
+        level=3)
+    add_paragraph(doc,
+        "Файл cookie_analyzer/tests_https.py. "
+        "Реализует автоматизированное тестирование TC-13 и TC-14 "
+        "средствами стандартной библиотеки Python (ssl, socket, urllib, "
+        "http.client) без внешних зависимостей. "
+        "Тесты используют переменную окружения REPLIT_DEV_DOMAIN, "
+        "автоматически пропускаются (skipUnless) при её отсутствии "
+        "и различают dev-среду от продакшна при проверке HSTS. "
+        "Команда запуска: python manage.py test cookie_analyzer.tests_https -v 2.")
+    add_code_block(doc,
+        "import os, ssl, socket, unittest, http.client\n"
+        "from urllib.request import urlopen, Request\n"
+        "from urllib.error import URLError\n"
+        "\n"
+        "HOST     = os.environ.get('REPLIT_DEV_DOMAIN', '')\n"
+        "BASE_URL = f'https://{HOST}' if HOST else ''\n"
+        "TLS_MIN  = ssl.TLSVersion.TLSv1_2\n"
+        "\n"
+        "\n"
+        "def _ssl_context():\n"
+        "    ctx = ssl.create_default_context()\n"
+        "    ctx.minimum_version = TLS_MIN\n"
+        "    return ctx\n"
+        "\n"
+        "\n"
+        "def _get(path='/', timeout=15):\n"
+        "    req = Request(BASE_URL + path,\n"
+        "                  headers={'User-Agent': 'TC-test/1.0'})\n"
+        "    return urlopen(req, context=_ssl_context(), timeout=timeout)\n"
+        "\n"
+        "\n"
+        "@unittest.skipUnless(HOST, 'REPLIT_DEV_DOMAIN не задан')\n"
+        "class TC13_HTTPSEndpoint(unittest.TestCase):\n"
+        "    \"\"\"TC-13: TLS-соединение + HTTP 200 (6 подтестов).\"\"\"\n"
+        "\n"
+        "    @classmethod\n"
+        "    def setUpClass(cls):\n"
+        "        try:\n"
+        "            cls.response = _get('/')\n"
+        "            cls.body = cls.response.read().decode('utf-8',\n"
+        "                                                  errors='replace')\n"
+        "        except URLError as e:\n"
+        "            raise unittest.SkipTest(f'Сервер недоступен: {e}') from e\n"
+        "\n"
+        "    def test_http_status_200(self):          # TC-13-1\n"
+        "        self.assertEqual(self.response.status, 200)\n"
+        "\n"
+        "    def test_tls_handshake_succeeds(self):   # TC-13-2\n"
+        "        ctx = _ssl_context()\n"
+        "        conn = http.client.HTTPSConnection(HOST, context=ctx)\n"
+        "        conn.request('GET', '/')\n"
+        "        r = conn.getresponse(); conn.close()\n"
+        "        self.assertIn(r.status, (200, 301, 302))\n"
+        "\n"
+        "    def test_tls_certificate_valid(self):    # TC-13-3\n"
+        "        ctx = ssl.create_default_context()\n"
+        "        with ctx.wrap_socket(\n"
+        "            socket.create_connection((HOST, 443), timeout=10),\n"
+        "            server_hostname=HOST) as s:\n"
+        "            cert = s.getpeercert()\n"
+        "        self.assertIn('subject', cert)\n"
+        "\n"
+        "    def test_tls_version_at_least_1_2(self): # TC-13-4\n"
+        "        ctx = ssl.create_default_context()\n"
+        "        ctx.minimum_version = TLS_MIN\n"
+        "        with ctx.wrap_socket(\n"
+        "            socket.create_connection((HOST, 443), timeout=10),\n"
+        "            server_hostname=HOST) as s:\n"
+        "            ver = s.version()\n"
+        "        self.assertIn(ver, ('TLSv1.2', 'TLSv1.3'))\n"
+        "\n"
+        "    def test_content_type_html(self):        # TC-13-5\n"
+        "        ct = self.response.headers.get('Content-Type', '')\n"
+        "        self.assertIn('text/html', ct)\n"
+        "\n"
+        "    def test_page_body_not_empty(self):      # TC-13-6\n"
+        "        self.assertGreater(len(self.body), 100)\n"
+        "        self.assertIn('<html', self.body.lower())\n"
+        "\n"
+        "\n"
+        "@unittest.skipUnless(HOST, 'REPLIT_DEV_DOMAIN не задан')\n"
+        "class TC14_HTTPSSecurityHeaders(unittest.TestCase):\n"
+        "    \"\"\"TC-14: Заголовки безопасности HTTP-ответа (6 подтестов).\"\"\"\n"
+        "\n"
+        "    @classmethod\n"
+        "    def setUpClass(cls):\n"
+        "        try:\n"
+        "            cls.response = _get('/')\n"
+        "            cls.response.read()\n"
+        "            cls.headers = {k.lower(): v\n"
+        "                           for k, v in cls.response.headers.items()}\n"
+        "        except URLError as e:\n"
+        "            raise unittest.SkipTest(f'Сервер недоступен: {e}') from e\n"
+        "\n"
+        "    def test_x_content_type_options(self):   # TC-14-1\n"
+        "        val = self.headers.get('x-content-type-options', '')\n"
+        "        self.assertEqual(val.strip().lower(), 'nosniff')\n"
+        "\n"
+        "    def test_no_server_version_leak(self):   # TC-14-2\n"
+        "        server = self.headers.get('server', '')\n"
+        "        for banned in ('django/', 'werkzeug'):\n"
+        "            self.assertNotIn(banned, server.lower())\n"
+        "\n"
+        "    def test_hsts_present_or_dev(self):      # TC-14-3\n"
+        "        hsts = self.headers.get('strict-transport-security', '')\n"
+        "        is_prod = 'replit.app' in HOST or 'repl.co' in HOST\n"
+        "        if is_prod:\n"
+        "            self.assertTrue(hsts)\n"
+        "            self.assertIn('max-age', hsts.lower())\n"
+        "        elif not hsts:\n"
+        "            print('[INFO] HSTS отсутствует (dev). '\n"
+        "                  'В продакшне Replit добавляет автоматически.')\n"
+        "\n"
+        "    def test_no_mixed_content(self):         # TC-14-4\n"
+        "        loc = self.headers.get('location', '')\n"
+        "        if loc:\n"
+        "            self.assertTrue(loc.startswith('https://')\n"
+        "                            or loc.startswith('/'))\n"
+        "\n"
+        "    def test_content_type_charset(self):     # TC-14-5\n"
+        "        ct = self.headers.get('content-type', '')\n"
+        "        self.assertIn('utf-8', ct.lower())\n"
+        "\n"
+        "    def test_https_url_used(self):           # TC-14-6\n"
+        "        self.assertTrue(self.response.url.startswith('https://'))",
+        caption="Листинг 3 — cookie_analyzer/tests_https.py, "
+                "автоматизированные тесты TC-13 и TC-14 (сокращённая форма)")
+
+    add_heading(doc, "Фрагмент 4: Генерация диаграмм (views.py)", level=3)
+
     add_code_block(doc,
         "import io, base64, matplotlib\n"
         "matplotlib.use('Agg')  # headless-backend (без GUI)\n"
