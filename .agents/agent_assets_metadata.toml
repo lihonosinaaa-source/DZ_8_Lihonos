@@ -1,20 +1,3 @@
 uploads = []
 generated = []
-
-[[outputs]]
-id = "tAccahmgjYg8zDpgd0LoY"
-uri = "file://docs/ЕСПД_cookie_analyzer.docx"
-type = "word_document"
-title = "ЕСПД — обновлён под автоматизированные HTTPS-тесты"
-
-[[outputs]]
-id = "K9wMoq9WVY5ByUywHMNj-"
-uri = "file://docs/Отчет_ЛР8_cookie_analyzer.docx"
-type = "word_document"
-title = "Отчёт ЛР8 — обновлённый раздел тестирования"
-
-[[outputs]]
-id = "dfYSQBavKy9TbcSrOn9CM"
-uri = "file://docs/flowchart_lr8.png"
-type = "image"
-title = "Блок-схема — без соединителей"
+outputs = []
